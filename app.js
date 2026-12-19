@@ -21,6 +21,11 @@ function blank(){
 let x=blank(), page='status', editing=false, reviewed=false;
 const flat=()=>worksheet(x);
 const totals=()=>calculate(flat());
+function yearNotice(year){
+ if(!planningYear(year))return '';
+ return (String(year)==='2027'?'2027 estimate':'Projection for '+year)+
+  ' · Uses 2027 federal rates and standard deductions. Planning worksheet only.';
+}
 const baseDeduction=()=>calculate({...initial(),year:x.year,status:x.status||'single'}).standard;
 const validAmount=v=>String(v).trim()!==''&&cents(v)!==null;
 const chosen=()=>x.jobs.length||x.banks.length||x.noIncome;
@@ -52,7 +57,8 @@ function navigation(){
 }
 function update(){
  const c=totals();
- $('#resultName').textContent=!x.status||c.invalid||!c.balance?'Federal estimate':c.balance>0?'Federal refund':'Federal due';
+ $('#resultName').textContent=!x.status||c.invalid||!c.balance?'Federal estimate':planningYear(x.year)?
+  (c.balance>0?'Est. refund':'Est. due'):c.balance>0?'Federal refund':'Federal due';
  $('#result').textContent=c.invalid?'Check entries':!x.status?'$0':money(Math.abs(c.balance));
  $('#result').classList.toggle('due',c.invalid||c.balance<0&&!!x.status);
  $('#preview').disabled=c.invalid;
@@ -83,7 +89,7 @@ function option(group,value,title,desc='',pic='',checked=x[group]===value,multi=
 }
 const tile=key=>'<span class="tile">'+icon(key,25)+'</span>';
 function headingForStatus(){
- return question('What’s your filing status?',expanded()?'Choose your status for 2025. You can add dependents and credits later.':'2026 supports a basic estimate only. Family credits and detailed schedules are available for 2025.','Help me choose')+
+ return question('What’s your filing status?',planningYear(x.year)?'Choose the filing status you expect to use in '+x.year+'.':expanded()?'Choose your status for 2025. You can add dependents and credits later.':'2026 supports a basic estimate only. Family credits and detailed schedules are available for 2025.','Help me choose')+
  '<div class="choices portraits" role="radiogroup" aria-label="Filing status">'+Object.keys(statuses).map(s=>
  option('status',s,statuses[s],descriptions[s],portrait(s))).join('')+'</div>';
 }
@@ -95,7 +101,7 @@ function names(){
 }
 function sources(){
  const joint=x.status==='joint';
- return question('Which income did you receive?',(joint?'Select all that apply to you and your spouse':'Select all that apply')+' for '+x.year+'.','What’s covered?')+
+ return question(planningYear(x.year)?'Which income do you expect?':'Which income did you receive?',(joint?'Select all that apply to you and your spouse':'Select all that apply')+' for '+x.year+'.','What’s covered?')+
  uploadPanel()+
  '<div class="choices">'+
  option('source','jobs','Wages and salaries','One or more W-2 forms from an employer.',tile('briefcase'),x.jobs.length>0,true)+
@@ -132,7 +138,7 @@ function deductions(){
  'Age, blindness, dependent status or residency can change your deduction. Paperly doesn’t check eligibility.</p>';
 }
 function payments(){
- return question('Did you make estimated tax payments?',
+ return question(planningYear(x.year)?'Do you expect to make estimated tax payments?':'Did you make estimated tax payments?',
  'Include federal payments for '+x.year+' and any prior-year refund applied to '+x.year+'. Leave out withholding from your income forms.','Learn more')+
  '<div class="choices">'+option('paid','no','No')+option('paid','yes','Yes')+'</div>'+
  '<div class="follow" id="paymentBox" '+(x.paid==='yes'?'':'hidden')+'>'+field('payments','Total federal estimated payments',x.payments)+'</div>';
@@ -173,6 +179,9 @@ function review(){
 }
 function finish(){
  const c=totals();
+ if(planningYear(x.year))return '<div class="success">'+icon('done',32)+'</div>'+
+  question('Your '+x.year+' worksheet is ready','Save your estimate before closing this tab. Form 1040 is unavailable for this year.')+
+  '<button type="button" class="text" data-action="preview">'+icon('eye',19)+'Preview and print</button>'+summary();
  return '<div class="success">'+icon('done',32)+'</div>'+question('Your tax papers are ready',
   'Save your '+x.year+' documents before closing this tab. Nothing has been filed.')+
   (expanded()?PaperFiling.panel(x):'')+
@@ -233,12 +242,14 @@ function render(focus=true){
  clearReturn();
  $('#added').hidden=true;
  $('#year').value=x.year;
+ $('#yearNote').textContent=yearNotice(x.year);
+ $('#yearNote').hidden=!planningYear(x.year);
  navigation();
  $('#fields').innerHTML=views[page]();
  $('#warning').textContent='';
  $('#back').innerHTML=page==='status'?icon('spark')+'Try sample data':'Back';
- $('#next').innerHTML=page==='finish'?icon('download')+'Save worksheet':page==='review'?'Create tax papers':editing&&isEditEnd()?'Return to review':'Continue';
- if(page==='finish')prepareReturn();
+ $('#next').innerHTML=page==='finish'?icon('download')+'Save worksheet':page==='review'?(planningYear(x.year)?'Create worksheet':'Create tax papers'):editing&&isEditEnd()?'Return to review':'Continue';
+ if(page==='finish'&&!planningYear(x.year))prepareReturn();
  update();
  if(focus){
   window.scrollTo(0,0);
@@ -362,7 +373,7 @@ $('#year').onchange=e=>{
  const apply=()=>{x.year=y;x.deductionConfirmed=false;x.familyConfirmed=false;changed();editing=false;go(sectionFor[page]>=2?'deductions':page)};
  if(chosen()||x.paid||x.itemized||Object.keys(x.relief).length>1||x.relief.deps.length){
    e.target.value=x.year;
-   confirmAction('Switch to '+y+'?','Check that all income and payments apply to '+y+'. The extra deductions, family credits and schedules are used only for 2025.','Switch year',apply);
+   confirmAction('Switch to '+y+'?','Check that all income and payments apply to '+y+'. '+(yearNotice(y)||'The extra deductions, family credits and schedules are used only for 2025.'),'Switch year',apply);
  }else apply();
 };
 $('#interview').onsubmit=e=>{
@@ -428,7 +439,7 @@ function preview(){
  $('.modalBody').append(makePage(draft));
 }
 function showSummary(){
- const body=summary()+'<p>Updates as you type. Blank amounts count as zero. Check eligibility and review selected credits. State taxes are excluded.</p>';
+ const body=(planningYear(x.year)?'<p>'+yearNotice(x.year)+'</p>':'')+summary()+'<p>Updates as you type. Blank amounts count as zero. Check eligibility and review selected credits. State taxes are excluded.</p>';
  modal('Federal estimate · '+x.year,body,'<button class="primary" data-go="'+(x.status?'review':'status')+'">'+(x.status?'Review details':'My info')+'</button>');
 }
 function removeRecord(index){

@@ -1,7 +1,7 @@
 'use strict';
 
 function helpContent(page, year) {
-  const y = String(year) === '2026' ? 2026 : 2025;
+  const y = Number(year);
   const irs = (path, label) =>
     `<a href="https://www.irs.gov/${path}" target="_blank" rel="noopener noreferrer">${label}</a>`;
   const answers = {
@@ -35,7 +35,7 @@ function helpContent(page, year) {
         <ul><li><strong>Box 1</strong> shows wages, tips and other compensation.</li>
         <li><strong>Box 2</strong> shows federal income tax your employer withheld. Enter zero if it’s blank.</li></ul>
         <p>Leave out Social Security, Medicare, state and local taxes.</p>
-        <p>${irs('pub/irs-prior/fw2--' + y + '.pdf', 'View the ' + y + ' IRS W-2 (PDF)')}</p>`
+        <p>${planningYear(y)?irs('forms-pubs/about-form-w-2','About Form W-2'):irs('pub/irs-prior/fw2--' + y + '.pdf', 'View the ' + y + ' IRS W-2 (PDF)')}</p>`
     },
     banks: {
       title: 'Where do I find bank interest?',
@@ -76,5 +76,10 @@ function helpContent(page, year) {
         <p>${irs('how-to-file-your-taxes-step-by-step', 'See how to file a federal return')}</p>`
     }
   };
+  if(planningYear(y)){
+    answers.review={title:'How does planning work?',html:`<p>Paperly subtracts your chosen deduction from wages and taxable interest, then applies the ${irs('pub/irs-drop/rp-26-35.pdf','2027 IRS rate schedules')} directly. The projection keeps 2027 brackets and basic standard deductions fixed through 2035.</p>
+      <p>Actual rates and deductions may change. Credits, other taxes and penalties are excluded. Use the worksheet for planning only.</p>`};
+    answers.finish={title:'How do I save my estimate?',html:'<p>Choose <strong>Save worksheet</strong> to download a one-page PDF or <strong>Preview and print</strong> to print it. This worksheet cannot be filed.</p>'+answers.review.html};
+  }
   return Object.hasOwn(answers, page) ? answers[page] : answers.review;
 }

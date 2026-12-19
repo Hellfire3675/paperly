@@ -16,8 +16,18 @@ const schedules = {
     joint:[32200,24800,100800,211400,403550,512450,768700],
     separate:[16100,12400,50400,105700,201775,256225,384350],
     head:[24150,17700,67450,105700,201750,256200,640600]
+  },
+  // https://www.irs.gov/pub/irs-drop/rp-26-35.pdf
+  2027:{
+    single:[16600,12800,52025,109125,208325,264550,661375],
+    joint:[33200,25600,104050,218250,416650,529100,793650],
+    separate:[16600,12800,52025,109125,208325,264550,396825],
+    head:[24925,18250,69650,109100,208300,264550,661350]
   }
 };
+// Planning years share a fixed reference schedule, never an IRS form.
+const planningYear=year=>/^(202[7-9]|203[0-5])$/.test(String(year));
+const rateYear=year=>planningYear(year)?2027:year;
 const initial = () => ({first:'',last:'',status:'single',year:'2025',wages:'',interest:'',withheld:'',payments:'',method:'standard',itemized:''});
 function newInterview(){
   return {first:'',last:'',status:'',year:'2025',jobs:[],banks:[],payments:'',method:'standard',itemized:''};
@@ -38,7 +48,7 @@ function worksheet(x){
   const status=x.status||'single';
   const result={first,last,year,status,method,invalid:false};
   if(String(year)==='2025'&&x.relief)result.relief=x.relief;
-  if(!Object.hasOwn(schedules,year)||!Object.hasOwn(statuses,status)||
+  if(!Object.hasOwn(schedules,rateYear(year))||!Object.hasOwn(statuses,status)||
      !['standard','itemized'].includes(method))result.invalid=true;
   function sum(rows,key){
     let total=0;
@@ -60,8 +70,8 @@ function worksheet(x){
   return result;
 }
 function calculate(data){
-  if(data.invalid)return {invalid:true};
-  const [basic,...limits]=schedules[data.year][data.status==='survivor'?'joint':data.status];
+  if(data.invalid||!Object.hasOwn(schedules,rateYear(data.year)))return {invalid:true};
+  const [basic,...limits]=schedules[rateYear(data.year)][data.status==='survivor'?'joint':data.status];
   const standard=basic*100;
   const amounts={};
   for(const key of ['wages','interest','withheld','payments','itemized']){
@@ -72,14 +82,14 @@ function calculate(data){
   const deduction=data.method==='standard'?standard:amounts.itemized;
   const taxable=Math.max(0,total-deduction);
   if(data.relief&&String(data.year)==='2025')return expanded25(data,amounts,standard,total,limits);
-  const tax=regularTax(taxable,limits),paid=amounts.withheld+amounts.payments;
+  const tax=regularTax(taxable,limits,!planningYear(data.year)),paid=amounts.withheld+amounts.payments;
   return {...amounts,standard,total,deduction,taxable,tax,paid,balance:paid-tax};
 }
 // The ordinary-income Tax Table uses the midpoint of each income interval,
 // rounded to the nearest dollar. Checked against every 2025 and 2026 row.
 // Above the table, use the Tax Computation Worksheet rates and keep cents.
-function regularTax(taxable,limits){
-  const table=taxable<10000000;
+function regularTax(taxable,limits,useTable=true){
+  const table=useTable&&taxable<10000000;
   if(table){
     const width=taxable<300000?2500:5000;
     taxable=taxable<500?250:taxable<1500?1000:taxable<2500?2000:

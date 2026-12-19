@@ -31,7 +31,13 @@
   <div class="identity">
     <button class="iconButton mobile" type="button" data-action="menu" aria-expanded="false" aria-controls="rail" aria-label="Open sections"><i data-icon="menu"></i></button>
     <div class="brand"><img src="mark.svg" width="37" height="37" alt="">Paperly</div>
-    <label class="year"><span>Tax year</span><select id="year" aria-label="Tax year"><option>2025</option><option>2026</option></select><i data-icon="down"></i></label>
+    <label class="year"><span>Tax year</span><select id="year" aria-label="Tax year" aria-describedby="yearNote">
+      <option>2025</option><option>2026</option>
+      <optgroup label="Planning worksheets">
+        <option>2027</option><option>2028</option><option>2029</option><option>2030</option><option>2031</option>
+        <option>2032</option><option>2033</option><option>2034</option><option>2035</option>
+      </optgroup>
+    </select><i data-icon="down"></i></label>
   </div>
   <div class="tools">
     <button data-action="summary" id="estimate" aria-haspopup="dialog"><span id="resultName">Federal estimate</span><b aria-live="polite" id="result">$0</b><i data-icon="down"></i></button>
@@ -52,6 +58,7 @@
   </aside>
   <main>
     <form id="interview" autocomplete="off" novalidate>
+      <div id="yearNote" class="tip" role="status" hidden></div>
       <div id="added" role="status" hidden></div>
       <div id="fields"></div>
       <div id="warning" role="alert"></div>

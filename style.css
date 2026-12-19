@@ -292,3 +292,5 @@ dialog.filing{width:min(680px,96vw)}
  body:has(dialog.paper[open]) header,body:has(dialog.paper[open]) .shell,.modalHead,.modalFoot,dialog::backdrop{display:none!important}
  canvas{box-shadow:none;max-height:100vh;object-fit:contain}
 }
+#yearNote{margin:0 0 22px;font-size:.94rem;line-height:1.45}
+#yearNote[hidden]{display:none}
