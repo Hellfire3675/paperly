@@ -1,33 +1,142 @@
 'use strict';
 const statuses = {single:'Single', joint:'Married filing jointly', separate:'Married filing separately', head:'Head of household', survivor:'Qualifying surviving spouse'};
 // Basic standard deduction, followed by upper bounds for 10%, 12%, 22%, 24%, 32%, 35%.
-// https://www.irs.gov/filing/federal-income-tax-rates-and-brackets
-// https://www.irs.gov/newsroom/working-families-tax-cuts-individuals-and-workers
-// https://www.irs.gov/irb/2025-45_IRB
-const schedules = {
-  2025:{
-    single:[15750,11925,48475,103350,197300,250525,626350],
-    joint:[31500,23850,96950,206700,394600,501050,751600],
-    separate:[15750,11925,48475,103350,197300,250525,375800],
-    head:[23625,17000,64850,103350,197300,250500,626350]
+// IRS data maintained by maintenance/irs.py. Only validated PDFs have a layout.
+const annual = {
+  "2025": {
+    "source": "filing/federal-income-tax-rates-and-brackets",
+    "rates": {
+      "single": [
+        15750,
+        11925,
+        48475,
+        103350,
+        197300,
+        250525,
+        626350
+      ],
+      "joint": [
+        31500,
+        23850,
+        96950,
+        206700,
+        394600,
+        501050,
+        751600
+      ],
+      "separate": [
+        15750,
+        11925,
+        48475,
+        103350,
+        197300,
+        250525,
+        375800
+      ],
+      "head": [
+        23625,
+        17000,
+        64850,
+        103350,
+        197300,
+        250500,
+        626350
+      ]
+    },
+    "layout": 2025,
+    "sha256": "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982"
   },
-  2026:{
-    single:[16100,12400,50400,105700,201775,256225,640600],
-    joint:[32200,24800,100800,211400,403550,512450,768700],
-    separate:[16100,12400,50400,105700,201775,256225,384350],
-    head:[24150,17700,67450,105700,201750,256200,640600]
+  "2026": {
+    "source": "irb/2025-45_IRB",
+    "rates": {
+      "single": [
+        16100,
+        12400,
+        50400,
+        105700,
+        201775,
+        256225,
+        640600
+      ],
+      "joint": [
+        32200,
+        24800,
+        100800,
+        211400,
+        403550,
+        512450,
+        768700
+      ],
+      "separate": [
+        16100,
+        12400,
+        50400,
+        105700,
+        201775,
+        256225,
+        384350
+      ],
+      "head": [
+        24150,
+        17700,
+        67450,
+        105700,
+        201750,
+        256200,
+        640600
+      ]
+    },
+    "layout": 2026,
+    "sha256": "b9c7d6f6027374fdd5dc4688bd9c8b1098084fabe719910aa2607c8e897ee2ef"
   },
-  // https://www.irs.gov/pub/irs-drop/rp-26-35.pdf
-  2027:{
-    single:[16600,12800,52025,109125,208325,264550,661375],
-    joint:[33200,25600,104050,218250,416650,529100,793650],
-    separate:[16600,12800,52025,109125,208325,264550,396825],
-    head:[24925,18250,69650,109100,208300,264550,661350]
+  "2027": {
+    "source": "pub/irs-drop/rp-26-35.pdf",
+    "rates": {
+      "single": [
+        16600,
+        12800,
+        52025,
+        109125,
+        208325,
+        264550,
+        661375
+      ],
+      "joint": [
+        33200,
+        25600,
+        104050,
+        218250,
+        416650,
+        529100,
+        793650
+      ],
+      "separate": [
+        16600,
+        12800,
+        52025,
+        109125,
+        208325,
+        264550,
+        396825
+      ],
+      "head": [
+        24925,
+        18250,
+        69650,
+        109100,
+        208300,
+        264550,
+        661350
+      ]
+    }
   }
 };
-// Planning years share a fixed reference schedule, never an IRS form.
-const planningYear=year=>/^(202[7-9]|203[0-5])$/.test(String(year));
-const rateYear=year=>planningYear(year)?2027:year;
+const schedules=Object.fromEntries(Object.entries(annual).map(([y,v])=>[y,v.rates]));
+const rateYears=Object.keys(annual).map(Number).sort((a,b)=>b-a);
+const lastYear=Math.max(2035,...rateYears);
+const supportedYear=y=>/^20[0-9]{2}$/.test(String(y))&&Number(y)>=2025&&Number(y)<=lastYear;
+const rateYear=y=>supportedYear(y)?rateYears.find(r=>r<=Number(y)):undefined;
+const planningYear=y=>supportedYear(y)&&!annual[y]?.layout;
 const initial = () => ({first:'',last:'',status:'single',year:'2025',wages:'',interest:'',withheld:'',payments:'',method:'standard',itemized:''});
 function newInterview(){
   return {first:'',last:'',status:'',year:'2025',jobs:[],banks:[],payments:'',method:'standard',itemized:''};
@@ -107,7 +216,7 @@ function regularTax(taxable,limits,useTable=true){
 }
 const money=(value,decimals=false)=> (value<0?'−':'')+'$'+(Math.abs(value)/100).toLocaleString('en-US',{minimumFractionDigits:decimals||value%100?2:0,maximumFractionDigits:2});
 const outcome=balance=>balance<0?'Estimated amount due':balance>0?'Estimated refund':'Estimated balance';
-if(typeof module!=='undefined')module.exports={initial,newInterview,worksheet,calculate,cents,schedules,statuses,money,outcome};
+if(typeof module!=='undefined')module.exports={annual,rateYear,planningYear,lastYear,initial,newInterview,worksheet,calculate,cents,schedules,statuses,money,outcome};
 
 // 2025 W-2 and ordinary interest cases only. Integer cents except counts,
 // percentages and phaseout steps. The PDF and review use the same results.

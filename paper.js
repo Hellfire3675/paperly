@@ -16,7 +16,7 @@ function drawPaper(canvas,d,draft){
   label('Paperly',44,52,20,750,blue);
   label(d.year+'   /   U.S. FEDERAL',568,49,11,650,gray,'right');
   label('Income tax worksheet',44,99,27,700);
-  label(planningYear(d.year)?'PLANNING   /   2027 RATES':draft?'DRAFT   /   PERSONAL ESTIMATE':'PERSONAL ESTIMATE',568,98,10,700,blue,'right',200);
+  label(planningYear(d.year)?'PLANNING   /   '+rateYear(d.year)+' RATES':draft?'DRAFT   /   PERSONAL ESTIMATE':'PERSONAL ESTIMATE',568,98,10,700,blue,'right',200);
   box(44,117,524,1,ink);
   label('PREPARED FOR',44,141,9,650,gray);
   label('FILING STATUS',339,141,9,650,gray);
@@ -46,7 +46,7 @@ function drawPaper(canvas,d,draft){
   label(outcome(c.balance),60,603,15,700);
   label(money(Math.abs(c.balance),true),552,605,21,700,blue,'right',255);
   label('For planning only. This worksheet cannot be filed with the IRS.',44,657,11.5,650);
-  label(planningYear(d.year)?'This estimate uses 2027 federal brackets and standard deductions with no inflation adjustment.':
+  label(planningYear(d.year)?'This estimate uses '+rateYear(d.year)+' federal brackets and standard deductions with no inflation adjustment.':
     'Uses the '+d.year+' federal tax table below $100,000 of taxable income and tax rates above it.',44,678,10.5,400,gray);
   label('Only includes items selected and supported for this year. Excludes additional taxes,',44,694,10.5,400,gray);
   label('state taxes and penalties. Check your eligibility and figures before relying on this estimate.',44,710,10.5,400,gray);

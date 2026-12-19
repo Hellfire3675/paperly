@@ -59,8 +59,8 @@ function helpContent(page, year) {
       title: 'How did Paperly get this result?',
       html: `<p>Paperly subtracts your deduction from wages and taxable interest. It uses the federal tax table for taxable income below $100,000 and the ordinary tax rates at $100,000 or more.</p>
         <p>If your federal withholding and estimated payments exceed the estimated tax, the difference is your estimated refund. Otherwise, any shortfall is the estimated amount due.</p>
-        <p>The 2025 estimate includes the deductions and family credits you selected. The 2026 estimate only uses the basic deduction or your itemized total. Neither covers additional taxes, penalties or state returns.</p>
-        <p>${irs(y === 2026 ? 'irb/2025-45_IRB' : 'filing/federal-income-tax-rates-and-brackets', 'Check the ' + y + ' federal rates')} and ${irs('newsroom/working-families-tax-cuts-individuals-and-workers', 'basic standard deductions')}.</p>`
+        <p>The 2025 estimate includes the deductions and family credits you selected. Later years use the basic deduction or your itemized total. These estimates exclude additional taxes, penalties or state returns.</p>
+        <p>${irs(annual[rateYear(y)].source, 'Check the ' + y + ' federal rates')} and ${irs('newsroom/working-families-tax-cuts-individuals-and-workers', 'basic standard deductions')}.</p>`
     },
     family: {
       title:'Which credits apply?',
@@ -77,7 +77,7 @@ function helpContent(page, year) {
     }
   };
   if(planningYear(y)){
-    answers.review={title:'How does planning work?',html:`<p>Paperly subtracts your chosen deduction from wages and taxable interest, then applies the ${irs('pub/irs-drop/rp-26-35.pdf','2027 IRS rate schedules')} directly. The projection keeps 2027 brackets and basic standard deductions fixed through 2035.</p>
+    answers.review={title:'How does planning work?',html:`<p>Paperly subtracts your chosen deduction from wages and taxable interest, then applies the ${irs(annual[rateYear(y)].source,rateYear(y)+' IRS rate schedules')} directly. Projections hold those brackets and basic standard deductions fixed until newer rates are verified.</p>
       <p>Actual rates and deductions may change. Credits, other taxes and penalties are excluded. Use the worksheet for planning only.</p>`};
     answers.finish={title:'How do I save my estimate?',html:'<p>Choose <strong>Save worksheet</strong> to download a one-page PDF or <strong>Preview and print</strong> to print it. This worksheet cannot be filed.</p>'+answers.review.html};
   }

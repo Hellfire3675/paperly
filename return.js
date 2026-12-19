@@ -10,7 +10,7 @@ const FederalReturn=(()=>{
  };
  function lines(data){
    const c=calculate(worksheet(data));
-   if(c.invalid||!data.status||!pages[data.year])throw new Error('Check the interview.');
+   if(c.invalid||!data.status||!pages[annual[data.year]?.layout]||!irsTemplates[data.year])throw new Error('Check the interview.');
    const withheld=rows=>rows.reduce((n,row)=>n+cents(row.withheld||''),0);
    const tax=c.tax;
    return {
@@ -19,7 +19,7 @@ const FederalReturn=(()=>{
      ...(c.adjustments?{10:c.adjustments}:{}),...(c.additional?{'13b':c.additional}:{}),
      ...(c.childCredit?{19:c.childCredit}:{}),...(c.care?{20:c.care}:{}),...(c.credits?{21:c.credits}:{}),
      ...(c.eic?{'27a':c.eic}:{}),...(c.actc?{28:c.actc}:{}),...(c.refundable?{32:c.refundable}:{}),
-     ...(String(data.year)==='2026'?{'24a':tax,'24c':tax}:{24:tax}),
+     ...(annual[data.year].layout===2026?{'24a':tax,'24c':tax}:{24:tax}),
      '25a':withheld(data.jobs),'25b':withheld(data.banks),'25d':c.withheld,
      26:c.payments,33:c.paid,
      ...(c.balance>0?{34:c.balance,'35a':c.balance}:c.balance<0?{37:-c.balance}:{})
@@ -31,7 +31,7 @@ const FederalReturn=(()=>{
      if(issue)throw new Error(issue.message);
      data={...data,relief:{...data.relief,home:details.home==='yes',noDigital:true,domestic:!!details.domestic}};
    }
-   const amounts=lines(data),year=String(data.year),map=pages[year];
+   const amounts=lines(data),year=String(data.year),map=pages[annual[year].layout];
    const {PDFDocument,PDFName,StandardFonts,TextAlignment,rgb}=PDFLib;
    const pdf=await PDFDocument.load(irsTemplates[year],{updateMetadata:false});
    // Retain the editable AcroForm. The blank IRS template's Reader usage

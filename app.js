@@ -18,13 +18,23 @@ const descriptions={
 function blank(){
   return {...newInterview(),noIncome:false,paid:'',deductionConfirmed:false,familyConfirmed:false,relief:{deps:[]}};
 }
+function setupYears(){
+ const select=$('#year'), plans=document.createElement('optgroup');
+ plans.label='Planning worksheets';
+ select.replaceChildren();
+ for(let y=2025;y<=lastYear;y++){
+  (planningYear(y)?plans:select).append(new Option(String(y),String(y)));
+ }
+ if(plans.children.length)select.append(plans);
+}
+setupYears();
 let x=blank(), page='status', editing=false, reviewed=false;
 const flat=()=>worksheet(x);
 const totals=()=>calculate(flat());
 function yearNotice(year){
  if(!planningYear(year))return '';
- return (String(year)==='2027'?'2027 estimate':'Projection for '+year)+
-  ' · Uses 2027 federal rates and standard deductions. Planning worksheet only.';
+ return (Number(year)===rateYear(year)?year+' estimate':'Projection for '+year)+
+  ' · Uses '+rateYear(year)+' federal rates and standard deductions. Planning worksheet only.';
 }
 const baseDeduction=()=>calculate({...initial(),year:x.year,status:x.status||'single'}).standard;
 const validAmount=v=>String(v).trim()!==''&&cents(v)!==null;
@@ -89,7 +99,7 @@ function option(group,value,title,desc='',pic='',checked=x[group]===value,multi=
 }
 const tile=key=>'<span class="tile">'+icon(key,25)+'</span>';
 function headingForStatus(){
- return question('What’s your filing status?',planningYear(x.year)?'Choose the filing status you expect to use in '+x.year+'.':expanded()?'Choose your status for 2025. You can add dependents and credits later.':'2026 supports a basic estimate only. Family credits and detailed schedules are available for 2025.','Help me choose')+
+ return question('What’s your filing status?',planningYear(x.year)?'Choose the filing status you expect to use in '+x.year+'.':expanded()?'Choose your status for 2025. You can add dependents and credits later.':x.year+' supports a basic estimate only. Family credits and detailed schedules are available for 2025.','Help me choose')+
  '<div class="choices portraits" role="radiogroup" aria-label="Filing status">'+Object.keys(statuses).map(s=>
  option('status',s,statuses[s],descriptions[s],portrait(s))).join('')+'</div>';
 }
@@ -485,6 +495,8 @@ document.addEventListener('click',event=>{
    $('#'+page+'-'+(x[page].length-1)+'-name').focus();break;
   case 'help':{
    const info=helpContent(page,x.year);
+   const rates=rateYear(x.year);
+   info.html+='<p class="smallNote"><strong>'+x.year+'</strong> · <a href="https://www.irs.gov/'+annual[rates].source+'" target="_blank" rel="noopener noreferrer">'+rates+' IRS rates</a> · '+(planningYear(x.year)?'Planning worksheet only':x.year+' Form 1040')+'</p>';
    modal(info.title,info.html,'<button class="primary" data-action="close">Got it</button>');break;
   }
   case 'summary':showSummary();break;
