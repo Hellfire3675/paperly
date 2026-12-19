@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="form-action 'none'; base-uri 'none'; object-src 'none'; connect-src blob: data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paperly • Guided tax worksheet</title>
+<meta name="description" content="Walk through a US federal tax estimate, check your numbers, and save a printable worksheet.">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="earnings.js"></script>
+<script defer src="tax.js"></script>
+<script defer src="relief.js"></script>
+<script defer src="paper.js"></script>
+<script defer src="art.js"></script>
+<script defer src="help.js"></script>
+<script defer src="wtwo.js"></script>
+<script defer src="reader.js"></script>
+<script defer src="import.js"></script>
+<script defer src="pdfkitlocal.js"></script>
+<script defer src="templates.js"></script>
+<script defer src="schedules.js"></script>
+<script defer src="packet.js"></script>
+<script defer src="return.js"></script>
+<script defer src="filing.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="identity">
+    <button class="iconButton mobile" type="button" data-action="menu" aria-expanded="false" aria-controls="rail" aria-label="Open sections"><i data-icon="menu"></i></button>
+    <div class="brand"><img src="mark.svg" width="37" height="37" alt="">Paperly</div>
+    <label class="year"><span>Tax year</span><select id="year" aria-label="Tax year"><option>2025</option><option>2026</option></select><i data-icon="down"></i></label>
+  </div>
+  <div class="tools">
+    <button data-action="summary" id="estimate" aria-haspopup="dialog"><span id="resultName">Federal estimate</span><b aria-live="polite" id="result">$0</b><i data-icon="down"></i></button>
+    <button data-action="help" aria-label="Help" class="help"><i data-icon="help"></i><span>Help</span></button>
+  </div>
+</header>
+<div class="shell">
+  <button type="button" class="shade" data-action="menu" hidden aria-label="Close sections"></button>
+  <aside id="rail">
+    <div class="progress"><div><span>Your progress</span><b id="percent">0%</b></div><progress id="progress" max="100" value="0" aria-label="Worksheet progress"></progress></div>
+    <nav id="nav" aria-label="Tax sections"></nav>
+    <div class="railTools">
+      <button type="button" data-action="upload"><i data-icon="upload"></i>Upload W-2</button>
+      <button data-action="preview" id="preview"><i data-icon="eye"></i>Preview paper</button>
+      <button data-action="reset"><i data-icon="reset"></i>Start over</button>
+    </div>
+    <div class="scenery" aria-hidden="true"></div>
+  </aside>
+  <main>
+    <form id="interview" autocomplete="off" novalidate>
+      <div id="added" role="status" hidden></div>
+      <div id="fields"></div>
+      <div id="warning" role="alert"></div>
+      <div class="actions"><button type="button" id="back" class="text"></button><button id="next" type="submit" class="primary">Continue</button></div>
+    </form>
+    <div class="note"><i data-icon="lock"></i><span>Processed in this tab <span aria-hidden="true">·</span> No e-filing</span></div>
+  </main>
+</div>
+<input type="file" id="w2file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/png,image/jpeg" aria-label="Choose W-2 file" hidden>
+<dialog id="dialog" aria-labelledby="modalTitle"><div id="modal"></div></dialog>
+<noscript>Turn on JavaScript to use this worksheet.</noscript>
+</body>
+</html>
