@@ -3,7 +3,18 @@
 // parameters, storage, logs, draft previews, or the reusable worksheet.
 const PaperFiling=(()=>{
  const irs='https://www.irs.gov/';
- const instructions=irs+'instructions/i1040gi';
+ const guide=y=>irs+(String(y)==='2026'?'forms-pubs/about-form-1040':'instructions/i1040gi');
+ // New forms need a verified release, including the corresponding final instructions.
+ function ready(data){
+   if(String(data.year)==='2025')return true;
+   if(String(data.year)!=='2026'||new Date().getFullYear()<2027)return false;
+   const release=annual[2026].paperReview;
+   if(!/^[a-f0-9]{64}$/.test(release?.instructions||'')||release.form!==annual[2026].sha256)return false;
+   const c=calculate(worksheet(data)),r=data.relief;
+   if((c.interest>150000||r.bankForm)&&data.banks.length&&!release.attachments?.includes('Schedule B'))return false;
+   if(r.claimable||c.agi<0||c.invalid)return false;
+   return required26(data,calculate(worksheet(data))).every(name=>release.attachments?.includes(name));
+ }
  const where=irs+'filing/where-to-file-addresses-for-taxpayers-and-tax-professionals-filing-form-1040';
  const states='AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
  const normalize=s=>(s||'').replace(/[- ]/g,'');
@@ -14,10 +25,14 @@ const PaperFiling=(()=>{
  }
  function blocker(data){
    if(data.sample)return 'Sample data is for practice. Choose Start over and enter your own records to prepare a paper return.';
-   if(String(data.year)!=='2025'||!data.relief)return 'The paper filing interview covers tax year 2025 only.';
+   if(!['2025','2026'].includes(String(data.year))||!data.relief)return 'This year supports planning only.';
    if(!data.first?.trim()||!data.last?.trim()||!data.status)return 'Complete My info first.';
    const c=calculate(worksheet(data)),r=data.relief;
    if(c.invalid)return 'Review the amounts in the interview.';
+   if(String(data.year)==='2026'){
+     if(!Array.isArray(r.deps)||r.claimEic||r.deps.some(p=>p.care||p.eic))return 'Review the 2026 credit entries.';
+     return issue26(data,c);
+   }
    if(data.method==='itemized'&&r.manual)return 'Enter your individual Schedule A expenses in Deductions so the schedule can be included.';
    if(r.claimable&&c.interest>270000)return 'Check Form 8615 for dependent investment income. Paperly does not calculate that tax.';
    if(r.claimEic&&!c.eic)return 'Review your EIC selection in Family & credits. The table calculation produced no credit.';
@@ -29,7 +44,15 @@ const PaperFiling=(()=>{
    const stop=blocker(data);
    if(stop)return fail('',stop);
    const j=data.status==='joint',sep=data.status==='separate',r=data.relief,c=calculate(worksheet(data));
-   if(!d.scope)return fail('scope','Check that the 2025 interview covers your return.');
+   if(!d.scope)return fail('scope','Check that the '+data.year+' interview covers your return.');
+   if(String(data.year)==='2026'){
+     if(!['yes','no'].includes(d.authorized))return fail('authorized','Answer the 2026 citizenship or work authorization question.');
+     if(j&&!['yes','no'].includes(d.spouseAuthorized))return fail('spouseAuthorized','Answer the question for your spouse.');
+     if(required26(data,c).length&&!d.attachments)return fail('attachments','Confirm you have reviewed the list of required attachments.');
+     if((c.eic||c.actc||c.educ||c.adopt)&&!d.creditEligibility)return fail('creditEligibility','Check the 2026 eligibility rules and Schedule 3-A.');
+     if(!ready(data)&&!d.reviewOnly)return fail('reviewOnly','Confirm this private copy is for review only.');
+     if(d.noEic&&c.eic)return fail('noEic','Review the earned income credit.');
+   }
    if(!d.verified)return fail('verified','Review your names, income, tax and selected credits first.');
    if(!d.digital)return fail('digital','Answer the digital asset question.');
    if(d.digital!=='no')return fail('digital','Paperly does not handle digital asset transactions. Review the IRS instructions before filing.');
@@ -73,13 +96,16 @@ const PaperFiling=(()=>{
  }
  function panel(data){
    const issue=blocker(data);
-   return '<section class="fileCard"><div class="returnHead">'+tile('print')+'<div><h2>File by mail</h2><span>2025 federal return</span></div></div>'+
-     (issue?'<p>'+esc(issue)+'</p>':'<p>Add SSNs, mailing details and any IRS IP PINs to a separate copy of your 1040 and schedules. Print, check and sign by hand.</p>'+
-     '<button type="button" class="primary" data-action="filePaper">Prepare paper return</button>'+
-     '<p class="smallNote">Use a private device. The downloaded PDF contains your full IDs. Paperly does not send a return to the IRS.</p>')+'</section>';
+   return '<section class="fileCard"><div class="returnHead">'+tile('print')+'<div><h2>'+(ready(data)?'File by mail':'Prepare your private 1040')+'</h2><span>'+data.year+' federal return</span></div></div>'+
+     (ready(data)?'':'<p><strong>Review only · Do not file.</strong> Paperly is waiting for year-end and verification of final IRS instructions and applicable schedules. You can enter your details and check the printed form now.</p>')+
+     (issue?'<p>'+esc(issue)+'</p>':'<p>Add SSNs, mailing details and any IRS IP PINs to a separate copy of your 1040 and included schedules. Review every printed page.</p>'+
+     '<button type="button" class="primary" data-action="filePaper">'+(ready(data)?'Prepare paper return':'Enter SSNs and private details')+'</button>'+
+     '<p class="smallNote">Use a private device. The unencrypted PDF contains your full IDs and any bank information you add. Paperly does not send a return to the IRS.</p>')+'</section>';
  }
  function open(){
    if(page!=='finish'||!reviewed||missing()||blocker(x))return;
+   const y=x.year,is26=y==='2026',final=ready(x),instructions=guide(y);
+   const needed=is26?required26(x,totals()):[];
    const r=x.relief,c=totals(),j=x.status==='joint',sep=x.status==='separate',details=x.details||{};
    const field=(key,label,max=45,secret=false,letters=false)=>{
      const mode=secret&&!letters?' inputmode="numeric"':'';
@@ -94,11 +120,18 @@ const PaperFiling=(()=>{
    const yesNo=[['yes','Yes'],['no','No']];
    const intro='<section data-part="1"><h3>Check your return</h3><p>'+esc(x.first+' '+x.last)+' · '+esc(statuses[x.status])+' · '+r.deps.length+' dependents</p>'+
      '<div class="summary"><dl>'+row('Adjusted gross income',money(c.agi))+row('Tax after credits',money(c.tax))+row(outcome(c.balance),money(Math.abs(c.balance)))+'</dl></div>'+
-     '<p>For an original 2025 U.S. resident return with ordinary W-2 wages and taxable bank interest. Check your actual forms and the <a target="_blank" rel="noopener noreferrer" href="'+instructions+'">IRS instructions</a>.</p>'+
-     box('scope','All my income, deductions and credits are covered. I need no other forms or taxes, including tax on investments, extra Medicare tax, Marketplace insurance reconciliation, AMT or a penalty calculation.')+
+     '<p>For an original '+y+' U.S. resident return. Check your actual forms and the <a target="_blank" rel="noopener noreferrer" href="'+instructions+'">IRS instructions</a>.</p>'+
+     (is26?
+       (final?'':box('reviewOnly','This 2026 copy contains private data and is only for review. I will not file it.'))+
+       (c.eic||c.actc||c.educ||c.adopt?box('creditEligibility','I checked each refundable credit and the reduction using my Schedule 3-A.'):'')+
+       (needed.length?box('attachments','I reviewed the separate forms I need to prepare and attach, including '+needed.join(', ')+'.'):'')+
+       choose('authorized','At filing, are you a U.S. citizen, U.S. national or an alien lawfully authorized to work in the U.S.?',yesNo)+
+       (j?choose('spouseAuthorized','At filing, does your spouse meet that citizenship, nationality or work authorization test?',yesNo):'')+
+       box('scope','I reviewed the scope. I use ordinary income rates and the relevant totals from my separate schedules. I have no unsupported income, special tax computation, estimated payments with a former spouse or additional filing requirements.'):
+     box('scope','All my income, deductions and credits are covered. I need no other forms or taxes, including tax on investments, extra Medicare tax, Marketplace insurance reconciliation, AMT or a penalty calculation.'))+
      box('verified','I checked my legal name, filing status, dependents, W-2 and bank entries, eligibility, tax and payments against my records.')+
-     choose('home','Was your main home (and your spouse’s if joint) in the U.S. for more than half of 2025?',yesNo,r.home?'yes':'')+
-     choose('digital','In 2025, did you receive a digital asset as a reward or payment, or sell, exchange or otherwise dispose of one or a financial interest in one?',yesNo,r.noDigital?'no':'')+
+     choose('home','Was your main home (and your spouse’s if joint) in the U.S. for more than half of '+y+'?',yesNo,r.home?'yes':'')+
+     choose('digital','In '+y+', did you receive a digital asset as a reward or payment, or sell, exchange or otherwise dispose of one or a financial interest in one?',yesNo,r.noDigital?'no':'')+
      ((c.interest>150000||r.bankForm)&&x.banks.length?box('domestic','I can answer No to both Schedule B questions on foreign accounts and foreign trusts.',r.domestic):'')+
      (sep?box('spouseItemizes','My spouse itemizes deductions on a separate return.'):'')+
      (sep||x.status==='head'?box('apart','I meet the lived-apart or legal-separation test below Dependents on Form 1040.'): '')+
@@ -125,8 +158,8 @@ const PaperFiling=(()=>{
        '<p>Verify the numbers with your bank. Leaving deposit details blank may delay your refund.</p>':
        '<p>Printing a return does not make a payment. Review any balance and the IRS payment instructions.</p>')+
      '<h4>Before you download</h4><p>The PDF is unencrypted. Keep it in a private folder. Paperly cannot verify identities or confirm that the IRS will accept a return.</p>'+
-     box('finalCheck','I verified all entries, including any required IP PINs. I will check each page before signing and mailing.')+'</section>';
-   modal('2025 paper return','<div id="paperWizard"><p id="pf-step"></p>'+intro+person+last+'<p role="alert" id="pf-error"></p></div>',
+     box('finalCheck',final?'I verified all entries, including any required IP PINs. I will check each page before signing and mailing.':'I verified my entries and will store this unencrypted review copy privately.')+'</section>';
+   modal(y+(final?' paper return':' private review'),'<div id="paperWizard"><p id="pf-step"></p>'+intro+person+last+'<p role="alert" id="pf-error"></p></div>',
       '<button type="button" class="text" id="pf-back">Cancel</button><button type="button" id="pf-next" class="primary">Continue</button>');
    dialog.classList.add('filing');
    const root=$('#paperWizard'),back=$('#pf-back'),next=$('#pf-next'),error=$('#pf-error');
@@ -149,7 +182,7 @@ const PaperFiling=(()=>{
      root.querySelectorAll('[data-part]').forEach(s=>s.hidden=Number(s.dataset.part)!==n);
      get('step').textContent='Step '+n+' of 3';
      back.textContent=n===1?'Cancel':'Back';
-     next.textContent=n===3?'Create PDF':'Continue';
+     next.textContent=n===3?(final?'Create PDF':'Create review PDF'):'Continue';
      error.textContent='';dialog.scrollTop=0;
      const title=root.querySelector('section:not([hidden]) h3');
      title.tabIndex=-1;title.focus({preventScroll:true});
@@ -184,13 +217,14 @@ const PaperFiling=(()=>{
        if(!active||!dialog.open||!root.isConnected)return;
        url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
        wipe();
-       root.innerHTML='<h3>Print and sign your return</h3><p>2025 Form 1040 · '+pages+' pages'+(forms.length?' · '+esc(forms.join(', ')):'')+'</p>'+
-        '<div class="returnLinks"><a class="primary" download="2025-Form-1040.pdf">Download return</a><a class="border" target="_blank" rel="noopener noreferrer">Open to print</a></div>'+
+       root.innerHTML='<h3>'+(final?'Print and sign your return':'Private review · Do not file')+'</h3><p>'+y+' Form 1040 · '+pages+' pages'+(forms.length?' · '+esc(forms.join(', ')):'')+'</p>'+
+        '<div class="returnLinks"><a class="primary" download="'+y+'-Form-1040'+(final?'':'-private-review')+'.pdf">'+(final?'Download return':'Download private review')+'</a><a class="border" target="_blank" rel="noopener noreferrer">Open to print</a></div>'+
         '<p>Save this private PDF before closing. Closing removes access here. Saved files and open PDF tabs remain on your device.</p>'+
-        '<ol><li>Compare every entry with your records. Print all pages on U.S. Letter paper at actual size and check for clipping.</li>'+
+        (needed.length?'<p>Separate attachments to prepare · '+needed.join(', ')+'.</p>':'')+
+        (final?'<ol><li>Compare every entry with your records. Print all pages on U.S. Letter paper at actual size and check for clipping.</li>'+
         '<li>Sign and date page 2 by hand.'+(j?' Both spouses must sign.':'')+'</li>'+
         '<li>Attach applicable W-2 copies and any required supporting documents. Keep the schedules in order and retain a copy.</li>'+
-        '<li>Check the <a href="'+instructions+'" target="_blank" rel="noopener noreferrer">IRS instructions</a> and <a href="'+where+'" target="_blank" rel="noopener noreferrer">mailing address for your state and payment choice</a>. Nothing has been sent.</li></ol>';
+        '<li>Check the <a href="'+instructions+'" target="_blank" rel="noopener noreferrer">IRS instructions</a> and <a href="'+where+'" target="_blank" rel="noopener noreferrer">mailing address for your state and payment choice</a>. Nothing has been sent.</li></ol>':'<p>Compare the printed entries with your records. Do not send this copy to the IRS. Recreate it after filing support is verified for your return.</p>');
        root.querySelectorAll('.returnLinks a').forEach(a=>a.href=url);
        next.hidden=true;back.disabled=false;back.textContent='Close and clear';back.onclick=()=>dialog.close();
        dialog.scrollTop=0;root.querySelector('a').focus({preventScroll:true});
@@ -202,5 +236,5 @@ const PaperFiling=(()=>{
    };
    show(1);
  }
- return {panel,open,validate,blocker};
+ return {panel,open,validate,blocker,ready};
 })();

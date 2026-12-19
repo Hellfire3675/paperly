@@ -156,7 +156,7 @@ function worksheet(x){
   const {first,last,year,method,jobs,banks}=x;
   const status=x.status||'single';
   const result={first,last,year,status,method,invalid:false};
-  if(String(year)==='2025'&&x.relief)result.relief=x.relief;
+  if(['2025','2026'].includes(String(year))&&x.relief)result.relief=x.relief;
   if(!Object.hasOwn(schedules,rateYear(year))||!Object.hasOwn(statuses,status)||
      !['standard','itemized'].includes(method))result.invalid=true;
   function sum(rows,key){
@@ -175,7 +175,7 @@ function worksheet(x){
   result.interest=sum(banks,'interest');
   result.withheld=sum([...jobs,...banks],'withheld');
   result.payments=sum([x],'payments');
-  result.itemized=method==='itemized'&&(!result.relief||result.relief.manual)?sum([x],'itemized'):'';
+  result.itemized=method==='itemized'&&(String(year)==='2026'||!result.relief||result.relief.manual)?sum([x],'itemized'):'';
   return result;
 }
 function calculate(data){
@@ -191,6 +191,7 @@ function calculate(data){
   const deduction=data.method==='standard'?standard:amounts.itemized;
   const taxable=Math.max(0,total-deduction);
   if(data.relief&&String(data.year)==='2025')return expanded25(data,amounts,standard,total,limits);
+  if(data.relief&&String(data.year)==='2026')return calculate26(data,amounts,standard,limits);
   const tax=regularTax(taxable,limits,!planningYear(data.year)),paid=amounts.withheld+amounts.payments;
   return {...amounts,standard,total,deduction,taxable,tax,paid,balance:paid-tax};
 }
@@ -284,3 +285,73 @@ function expanded25(data,a,basic,total,limits){
    careRate,tentativeCare,care,eicPeople,eligibleIncome,eic,children,others,potential,phaseStart,phase,allowed,creditLimit,
    childCredit,left,refundLimit,earned,earnedPart,payroll,alternative,actc,credits,refundable,tax,paid,balance:paid-tax};
 }
+
+// 2026 basic return with taxpayer-supplied amounts from separate worksheets.
+const fields26=['other','adj26','ded26','cash26','tax17','tax23','ctc26','otherCredit','eic26','actc26','education26','adopt26','payment31','offset26','extraWithheld'];
+function calculate26(d,a,basic,limits){
+ const r=d.relief,j=d.status==='joint';
+ const v=k=>cents(r[k]||'')||0;
+ const extra=[r.senior,r.blind,j&&r.senior2,j&&r.blind2].filter(Boolean).length;
+ const standard=(r.claimable?Math.min(basic,Math.max(135000,a.wages+45000)):basic)+extra*(['single','head'].includes(d.status)?205000:165000);
+ const other=v('other'),total=a.wages+a.interest+other,adjustments=v('adj26'),agi=total-adjustments;
+ const deduction=d.method==='standard'?standard:a.itemized;
+ const charity=d.method==='standard'?Math.min(v('cash26'),j?200000:100000):0;
+ const addSchedule=v('ded26'),additional=charity+addSchedule;
+ const taxable=Math.max(0,agi-deduction-additional);
+ const line16=regularTax(taxable,limits),tax17=v('tax17'),beforeCredits=line16+tax17;
+ const childCredit=v('ctc26'),otherCredit=v('otherCredit'),credits=childCredit+otherCredit;
+ const line22=Math.max(0,beforeCredits-credits),tax23=v('tax23'),tax=line22+tax23;
+ const eic=v('eic26'),actc=v('actc26'),educ=v('education26'),adopt=v('adopt26'),payment31=v('payment31');
+ const grossRefundable=eic+actc+educ+adopt+payment31,offset=v('offset26');
+ const refundable=grossRefundable-offset,extraWithheld=v('extraWithheld'),withheld=a.withheld+extraWithheld;
+ const paid=withheld+a.payments+refundable;
+ const invalid=fields26.some(k=>!(k==='cash26'&&d.method==='itemized')&&cents(r[k]||'')===null)||
+    [total,withheld,paid,additional,credits,grossRefundable,tax].some(v=>v>MAX_CENTS);
+ return {...a,standard,other,total,adjustments,agi,deduction,charity,addSchedule,additional,taxable,line16,tax17,beforeCredits,
+   childCredit,otherCredit,credits,line22,tax23,tax,eic,actc,educ,adopt,payment31,grossRefundable,offset,refundable,extraWithheld,
+   withheld,paid,balance:paid-tax,invalid};
+}
+function required26(data,c){
+ const forms=[];
+ if(data.method==='itemized')forms.push('Schedule A');
+ if(c.other||c.adjustments)forms.push('Schedule 1');
+ if(c.addSchedule)forms.push('Schedule 1-A');
+ if(c.tax17||c.tax23)forms.push('Schedule 2');
+ if(c.otherCredit||c.payment31)forms.push('Schedule 3');
+ if(c.childCredit||c.actc)forms.push('Schedule 8812');
+ if(c.eic&&data.relief.eicChildren)forms.push('Schedule EIC');
+ if(c.educ)forms.push('Form 8863');
+ if(c.adopt)forms.push('Form 8839');
+ if(c.eic||c.actc||c.educ||c.adopt)forms.push('Schedule 3-A');
+ return forms;
+}
+function issue26(data,c,part){
+ const r=data.relief;
+ if(part!=='family'){
+  if(['other','adj26','ded26',...(data.method==='standard'?['cash26']:[])].some(k=>cents(r[k]||'')===null))return 'Check the 2026 income and deduction amounts.';
+  if(c.agi<0)return 'Adjustments exceed total income. Negative AGI is outside this interview.';
+  if(data.method==='itemized'&&!(c.itemized>0))return 'Enter your deductible Schedule A total or choose the standard deduction.';
+ }
+ if(part==='deductions')return '';
+ if(c.invalid)return 'Check your income, credits and tax entries. Use nonnegative amounts within the supported range.';
+ if((c.eic||c.actc||c.educ||c.adopt)&&!r.offset26?.trim())return 'Enter the Schedule 3-A reduction, including zero if applicable.';
+ if(c.offset>c.grossRefundable-c.payment31)return 'Check Schedule 3-A. Its reduction exceeds the affected credits.';
+ if(c.credits>c.beforeCredits)return 'Recheck the credit limits on Schedules 8812 and 3. Nonrefundable credits exceed tax on line 18.';
+ if((c.childCredit||c.actc)&&!r.deps.some(p=>p.credit==='child'||p.credit==='other'))return 'Select the credit for each eligible dependent before entering Schedule 8812 amounts.';
+ if(c.actc&&!r.deps.some(p=>p.credit==='child'))return 'The additional child tax credit requires a qualifying child.';
+ if(r.deps.some(p=>p.credit!=='none')&&!c.childCredit&&!c.actc)return 'Enter your Schedule 8812 credit or choose No credit for each dependent.';
+ const children=r.deps.filter(p=>p.credit==='child').length,others=r.deps.filter(p=>p.credit==='other').length;
+ const reduction=Math.ceil(Math.max(0,c.agi-(data.status==='joint'?40000000:20000000))/100000)*5000;
+ if(c.actc>children*170000||c.childCredit+c.actc>Math.max(0,children*220000+others*50000-reduction))return 'The child or dependent credits exceed the 2026 limits. Check Schedule 8812.';
+ if(r.claimable&&(r.deps.length||c.eic))return 'Check dependent status and credits before continuing.';
+ if(r.deps.length>4)return 'This interview covers up to four dependents.';
+ for(const d of r.deps){
+   if(!d.first?.trim()||!d.last?.trim()||!d.relation?.trim()||!/^\d{4}$/.test(d.born)||+d.born<1900||+d.born>2026||!/^\d{1,2}$/.test(d.months)||+d.months>12)return 'Enter each dependent’s name, relationship, birth year and months in the U.S.';
+   if(d.credit==='child'&&+d.born<=2009)return 'Check the age limit for the 2026 child tax credit.';
+   if(d.abroad&&+d.months>=7)return 'Check the dependent’s U.S. months and residence answers.';
+ }
+ if(r.deps.length&&!r.confirmed)return 'Confirm dependent eligibility.';
+ if((c.interest>150000||r.bankForm)&&data.banks.length&&(data.banks.length>14||data.banks.some(b=>!b.name.trim())))return 'Provide names for up to 14 banks on Schedule B.';
+ return '';
+}
+

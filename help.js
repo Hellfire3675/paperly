@@ -76,6 +76,14 @@ function helpContent(page, year) {
         <p>${irs('how-to-file-your-taxes-step-by-step', 'See how to file a federal return')}</p>`
     }
   };
+  if(y===2026){
+    const scope='<p>Paperly supports ordinary W-2 wages, bank interest and selected totals from separately completed schedules. It does not calculate capital gains, business income, self-employment, alternative minimum tax or special tax methods. You must independently check eligibility and attach your additional forms.</p>';
+    answers.sources.html+='<p>Enter other positive ordinary Schedule 1 income under Deductions.</p>';
+    answers.deductions={title:'Using your 2026 deductions',html:'<p>Compare your standard deduction with the total from your completed 2026 Schedule A. Enter the eligible amount after limits. Use Schedule 1 for income adjustments and Schedule 1-A for additional deductions. Attach those schedules separately.</p>'+scope};
+    answers.family={title:'Using 2026 credits',html:'<p>Enter the allowed amounts from your credit worksheets and forms. Paperly checks some limits and transfers your entries to the 1040. A qualifying child for EIC may require Schedule EIC. Enter the Schedule 3-A reduction when claiming credits on lines 27a, 28, 29 or 30.</p>'+scope};
+    answers.review={title:'Check your 2026 estimate',html:'<p>Paperly applies the 2026 ordinary income tax table below $100,000 of taxable income and regular rates above it. Verify every amount and any missing forms before relying on it.</p>'+scope};
+    answers.finish={title:'Preparing your private 1040',html:'<p>Use your own entries to add SSNs, IP PINs and optional refund bank details in the private window. The saved PDF is unencrypted. Keep it private. Never mail a copy marked for review or a draft. Paperly does not e-file.</p>'+scope};
+  }
   if(planningYear(y)){
     answers.review={title:'How does planning work?',html:`<p>Paperly subtracts your chosen deduction from wages and taxable interest, then applies the ${irs(annual[rateYear(y)].source,rateYear(y)+' IRS rate schedules')} directly. Projections hold those brackets and basic standard deductions fixed until newer rates are verified.</p>
       <p>Actual rates and deductions may change. Credits, other taxes and penalties are excluded. Use the worksheet for planning only.</p>`};

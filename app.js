@@ -48,7 +48,7 @@ function complete(p){
   case 'name':return !!(x.first.trim()&&x.last.trim());
   case 'sources':return !!chosen();
   case 'jobs':case 'banks':return x[p].every(v=>validAmount(v[amountKey(p)])&&cents(v.withheld)!==null);
-  case 'deductions':return x.deductionConfirmed&&!reliefProblem(p)&&(x.method==='standard'||(expanded()&&!x.relief.manual)||validAmount(x.itemized));
+  case 'deductions':return x.deductionConfirmed&&!reliefProblem(p)&&(x.method==='standard'||(x.year==='2025'&&!x.relief.manual)||validAmount(x.itemized));
   case 'family':return x.familyConfirmed&&!reliefProblem(p);
   case 'payments':return x.paid==='no'||(x.paid==='yes'&&validAmount(x.payments));
   case 'review':case 'finish':return reviewed;
@@ -99,7 +99,7 @@ function option(group,value,title,desc='',pic='',checked=x[group]===value,multi=
 }
 const tile=key=>'<span class="tile">'+icon(key,25)+'</span>';
 function headingForStatus(){
- return question('What’s your filing status?',planningYear(x.year)?'Choose the filing status you expect to use in '+x.year+'.':expanded()?'Choose your status for 2025. You can add dependents and credits later.':x.year+' supports a basic estimate only. Family credits and detailed schedules are available for 2025.','Help me choose')+
+ return question('What’s your filing status?',planningYear(x.year)?'Choose the filing status you expect to use in '+x.year+'.':expanded()?'Choose your status for '+x.year+'. You can add dependents and credits later.':x.year+' supports a basic estimate only. Family credits and detailed schedules are available for 2025.','Help me choose')+
  '<div class="choices portraits" role="radiogroup" aria-label="Filing status">'+Object.keys(statuses).map(s=>
  option('status',s,statuses[s],descriptions[s],portrait(s))).join('')+'</div>';
 }
@@ -117,7 +117,7 @@ function sources(){
  option('source','jobs','Wages and salaries','One or more W-2 forms from an employer.',tile('briefcase'),x.jobs.length>0,true)+
  option('source','banks','Bank interest','Taxable interest with or without a 1099-INT.',tile('bank'),x.banks.length>0,true)+
  option('source','none','Neither of these','Continue with zero income in this estimate.',tile('file'),x.noIncome,true)+'</div>'+
- '<p class="smallNote">This estimate only covers wages and taxable bank interest. It excludes self-employment, capital gains and other income.</p>';
+ (x.year==='2026'?'<p class="smallNote">Enter other ordinary Schedule 1 income under Deductions. Business income, capital gains and dividends are excluded.</p>':'<p class="smallNote">This estimate only covers wages and taxable bank interest. It excludes self-employment, capital gains and other income.</p>');
 }
 function forms(type){
  const job=type==='jobs',label=job?'W-2':'interest account';
@@ -136,6 +136,7 @@ function forms(type){
  <p class="smallNote">Blank withholding counts as zero. ${job?'Exclude Social Security, Medicare and state withholding.':'Exclude tax-exempt interest.'}</p>`;
 }
 function deductions(){
+ if(x.year==='2026')return deductions26();
  if(expanded())return deductions25();
  return question('Which deduction will you use?','Compare the basic standard deduction with your eligible itemized expenses.','How do I choose?')+
  (!x.status?'<p class="tip">Choose a filing status in My info to see your standard deduction.</p>':'')+
@@ -159,9 +160,9 @@ function summary(){
  if(!x.status)return '<p>Choose your filing status in My info to see your estimate.</p>';
  if(c.invalid)return '<p>Check the highlighted amounts in your worksheet before reviewing the estimate.</p>';
  return '<div class="summary"><div class="line balance"><span>'+outcome(c.balance)+'</span><b class="'+(c.balance<0?'due':'')+'">'+money(Math.abs(c.balance))+'</b></div><dl>'+
- row('Total income',money(c.total))+(c.adjustments?row('Income adjustments',money(c.adjustments))+row('Adjusted gross income',money(c.agi)):'')+
+ (c.other?row('Schedule 1 income',money(c.other)):'')+row('Total income',money(c.total))+(c.adjustments?row('Income adjustments',money(c.adjustments))+row('Adjusted gross income',money(c.agi)):'')+
  row(x.method==='standard'?'Standard deduction':'Itemized deductions',money(c.deduction))+(c.additional?row('Additional deductions',money(c.additional)):'')+
- row('Taxable income',money(c.taxable))+(c.credits?row('Tax before credits',money(c.beforeCredits))+row('Nonrefundable credits',money(c.credits)):'')+row(c.credits?'Tax after credits':'Federal income tax',money(c.tax))+row('Tax withheld',money(c.withheld))+
+ row('Taxable income',money(c.taxable))+(c.credits?row('Tax before credits',money(c.beforeCredits))+row('Nonrefundable credits',money(c.credits)):'')+row(c.credits?'Tax after credits':'Federal income tax',money(c.tax))+(c.tax23?row('Other taxes included',money(c.tax23)):'')+row('Tax withheld',money(c.withheld))+
  row('Estimated payments made',money(c.payments))+(c.refundable?row('Refundable credits',money(c.refundable)):'')+'</dl></div>'+
  '<p class="smallNote">Payments, withholding and refundable credits total '+money(c.paid)+'. '+(c.balance<0?'Your estimated tax exceeds that amount by ':c.balance>0?'That’s more than your estimated tax by ':'That matches your estimated tax.')+
  (c.balance?money(Math.abs(c.balance))+'.':'')+'</p>';
@@ -182,7 +183,7 @@ function review(){
  block('status','My info',row('Name',x.first.trim()+' '+x.last.trim())+row('Filing status',statuses[x.status]))+
  block('sources','Income',formRows('jobs')+formRows('banks')||(row('Wages and bank interest','$0')))+
  block('deductions','Deductions',row(x.method==='standard'?'Standard deduction':'Itemized deductions',money(c.deduction))+
- (expanded()?row('Income adjustments',money(c.adjustments))+row('Schedule 1-A',money(c.additional)):''))+
+ (expanded()?row('Income adjustments',money(c.adjustments))+row(x.year==='2026'?'Other deductions':'Schedule 1-A',money(c.additional)):''))+
  (expanded()?block('family','Family & credits',row('Dependents',x.relief.deps.map(d=>d.first+' '+d.last).join(', ')||'None')+row('Tax before credits',money(c.beforeCredits))+creditRows(c)):'')+
  block('payments','Payments',row('Estimated payments',money(c.payments)))+reviewNotes(c)+
  '<p class="smallNote">This estimate covers the entries above. Check missing information before relying on it. <button type="button" class="inline" data-action="help">See limits</button></p>';
@@ -192,7 +193,7 @@ function finish(){
  if(planningYear(x.year))return '<div class="success">'+icon('done',32)+'</div>'+
   question('Your '+x.year+' worksheet is ready','Save your estimate before closing this tab. Form 1040 is unavailable for this year.')+
   '<button type="button" class="text" data-action="preview">'+icon('eye',19)+'Preview and print</button>'+summary();
- return '<div class="success">'+icon('done',32)+'</div>'+question('Your tax papers are ready',
+ return '<div class="success">'+icon('done',32)+'</div>'+question(x.year==='2026'?'Review your 2026 tax papers':'Your tax papers are ready',
   'Save your '+x.year+' documents before closing this tab. Nothing has been filed.')+
   (expanded()?PaperFiling.panel(x):'')+
   '<section class="returnCard"><div class="returnHead">'+tile('file')+
@@ -203,8 +204,8 @@ function finish(){
   '<p class="smallNote">Add a U.S. address and occupation'+(['joint','separate'].includes(x.status)?', plus your spouse’s name':'')+'.</p>'+
   '<div id="pdfActions" role="status">Preparing Form 1040…</div>'+
   '<p class="smallNote"><strong>For review only. Do not file.</strong> This draft leaves out tax IDs, bank details, signatures and taxes or credits outside the interview.'+
-  (!expanded()?' Family credits and schedules are available for 2025 only.':'')+
-  (x.method==='itemized'&&(!expanded()||x.relief.manual)?' Include your separately calculated Schedule A.':'')+
+  (!expanded()?' See Help for supported credits and schedules.':'')+
+  (x.method==='itemized'&&(x.year!=='2025'||x.relief.manual)?' Include your separately calculated Schedule A.':'')+
   (c.balance>0?' It shows the full overpayment as a refund.':'')+'</p></section>'+
   '<div class="worksheetHead"><h2>Estimate worksheet</h2><button type="button" class="text" data-action="preview">'+icon('eye',19)+'Preview and print</button></div>'+summary();
 }
@@ -247,7 +248,7 @@ function editDetails(){
    $('[data-action="details"]').focus({preventScroll:true});
  };
 }
-const views={status:headingForStatus,name:names,sources,jobs:()=>forms('jobs'),banks:()=>forms('banks'),deductions,family:family25,payments,review,finish};
+const views={status:headingForStatus,name:names,sources,jobs:()=>forms('jobs'),banks:()=>forms('banks'),deductions,family:()=>x.year==='2026'?family26():family25(),payments,review,finish};
 function render(focus=true){
  clearReturn();
  $('#added').hidden=true;
@@ -361,6 +362,7 @@ $('#interview').onchange=e=>{
  }else{
   x[el.name]=el.value;
   if(el.name==='status'){
+   x.annualEntries={};
    x.deductionConfirmed=false;
    x.familyConfirmed=false;x.relief.confirmed=false;x.relief.claimEic=false;
    if(x.status==='separate')for(const d of x.relief.deps){d.eic=false;d.care=false}
@@ -369,6 +371,7 @@ $('#interview').onchange=e=>{
   if(el.name==='method'){
    x.deductionConfirmed=false;
    $('#itemizedBox').hidden=x.method==='standard';
+   if($('#standard26'))$('#standard26').hidden=x.method!=='standard';
   }
   if(el.name==='paid'){
    if(el.value==='no'){x.payments='';$('[name=payments]').value=''}
@@ -380,10 +383,14 @@ $('#interview').onchange=e=>{
 $('#year').onchange=e=>{
  const y=e.target.value;
  if(y===x.year)return;
- const apply=()=>{x.year=y;x.deductionConfirmed=false;x.familyConfirmed=false;changed();editing=false;go(sectionFor[page]>=2?'deductions':page)};
+ const apply=()=>{
+   x.annualEntries=x.annualEntries||{};
+   x.annualEntries[x.year]={relief:x.relief,method:x.method,itemized:x.itemized};
+   Object.assign(x,x.annualEntries[y]||{relief:{deps:[]},method:'standard',itemized:''});
+   x.year=y;x.deductionConfirmed=false;x.familyConfirmed=false;changed();editing=false;go(sectionFor[page]>=2?'deductions':page)};
  if(chosen()||x.paid||x.itemized||Object.keys(x.relief).length>1||x.relief.deps.length){
    e.target.value=x.year;
-   confirmAction('Switch to '+y+'?','Check that all income and payments apply to '+y+'. '+(yearNotice(y)||'The extra deductions, family credits and schedules are used only for 2025.'),'Switch year',apply);
+   confirmAction('Switch to '+y+'?','Check that all income and payments apply to '+y+'. '+(yearNotice(y)||'Deductions and credit entries are kept separate for each year.'),'Switch year',apply);
  }else apply();
 };
 $('#interview').onsubmit=e=>{
@@ -398,7 +405,7 @@ $('#interview').onsubmit=e=>{
 };
 function start(sample){
  const year=x.year;
- x=blank();
+ x=blank();x.year=year;
  if(sample)Object.assign(x,{sample:true,year,first:'Alex',last:'Morgan',status:'single',jobs:[{name:'Maple Studio',wages:'72000',withheld:'8500'}],
  banks:[{name:'Lake Bank',interest:'250',withheld:''}],paid:'no',deductionConfirmed:true,familyConfirmed:true});
  editing=false;reviewed=false;

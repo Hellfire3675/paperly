@@ -31,7 +31,7 @@ function drawPaper(canvas,d,draft){
     box(54,y+8,504,.55,'#d9e2ef');
   }
   group(187,'INCOME');
-  line(232,'Wages and salaries',c.wages);line(260,'Taxable interest',c.interest);line(288,'Total income',c.total,true);
+  line(232,'Wages and salaries',c.wages);line(260,'Taxable interest',c.interest);line(288,c.other?'Total income including Schedule 1':'Total income',c.total,true);
   group(311,'DEDUCTIONS AND TAX');
   line(355,'Income adjustments',c.adjustments||0);
   line(378,d.method==='standard'?'Standard deduction':'Itemized deductions',c.deduction);
@@ -39,7 +39,7 @@ function drawPaper(canvas,d,draft){
   line(424,'Taxable income',c.taxable);
   line(447,'Income tax before credits',c.beforeCredits??c.tax);
   line(470,'Nonrefundable credits',c.credits||0);
-  line(493,'Estimated federal tax after credits',c.tax,true);
+  line(493,c.tax23?'Total tax including additional taxes':'Estimated federal tax after credits',c.tax,true);
   line(516,'Withholding and estimated payments',c.withheld+c.payments);
   line(539,'Refundable credits',c.refundable||0);
   box(44,566,524,64,'#edf4ff');

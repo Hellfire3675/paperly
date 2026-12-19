@@ -1,5 +1,5 @@
 'use strict';
-const expanded=()=>x.year==='2025';
+const expanded=()=>['2025','2026'].includes(x.year);
 const reliefText=(key,label,max=50,placeholder='')=>{
  const [i,k]=key.split('.');
  const v=k?x.relief.deps[i][k]:x.relief[key];
@@ -54,9 +54,9 @@ function person25(d,i){
  '<div class="field"><label for="r-'+key+'credit">Dependent credit</label><select id="r-'+key+'credit" data-extra="'+key+'credit">'+
  [['none','No credit'],['child','Child tax credit'],['other','Other dependent credit']].map(([v,l])=>'<option value="'+v+'" '+(d.credit===v?'selected':'')+'>'+l+'</option>').join('')+'</select></div>')+
  tick25(key+'student','Full-time student')+tick25(key+'disabled','Permanently and totally disabled')+
- tick25(key+'eic','Qualifying child for earned income credit')+
+ (x.year==='2026'?tick25(key+'abroad','Lived with me more than half the year but not more than half in the U.S.'):tick25(key+'eic','Qualifying child for earned income credit')+
  (x.status==='separate'?'':tick25(key+'care','Qualifying person for work-related care expenses')+
- (d.care?cash25(key+'careCost','Eligible care expenses for this person'):''))+'</section>';
+ (d.care?cash25(key+'careCost','Eligible care expenses for this person'):'')))+'</section>';
 }
 function family25(){
  const r=x.relief,c=totals(),j=x.status==='joint',sep=x.status==='separate';
@@ -91,9 +91,11 @@ function reliefSummary(c){
  if($('#eicResult'))$('#eicResult').textContent=x.relief.claimEic?(c.eligibleIncome?'Qualifying children selected for EIC — '+c.eicPeople.length+'.':'No EIC calculated at this income level.'):'';
 }
 function creditRows(c){
+ if(x.year==='2026')return row('Child and dependent credits',money(c.childCredit))+row('Schedule 3 credits',money(c.otherCredit))+row('Refundable credits after Schedule 3-A',money(c.refundable))+row('Additional taxes',money(c.tax17+c.tax23));
  return row('Child and other dependent credits',money(c.childCredit))+row('Additional child tax credit',money(c.actc))+row('Earned income credit',money(c.eic))+row('Child and dependent care credit',money(c.care));
 }
 function reliefProblem(p){
+ if(x.year==='2026')return issue26(x,totals(),p);
  if(!expanded())return '';
  const r=x.relief,c=totals(),sep=x.status==='separate';
  if(c.invalid)return 'Check the amounts in your income and deduction entries.';
@@ -146,6 +148,7 @@ function changeRelief(el){
 }
 
 function reviewNotes(c){
+ if(x.year==='2026')return notes26(c);
  if(!expanded())return '';
  const r=x.relief,warnings=[];
  if(!r.noDigital)warnings.push('Answer the digital asset question before filing. Transactions may require additional forms.');
@@ -159,4 +162,55 @@ function reviewNotes(c){
  if(c.total>=(x.status==='joint'?25000000:x.status==='separate'?12500000:20000000))warnings.push('Additional Medicare tax or net investment income tax may apply. Neither is calculated here.');
  if(!warnings.length)return '';
  return '<details class="group25" open><summary>Items to check ('+warnings.length+')</summary><div><ul>'+warnings.map(w=>'<li>'+w+'</li>').join('')+'</ul></div></details>';
+}
+function deductions26(){
+ const r=x.relief,j=x.status==='joint';
+ return question('What goes on your 2026 return?','Use totals from your own supporting forms. Keep those forms to attach separately. Leave unused amounts blank.','See limits')+
+ group25('income26','Other ordinary income and adjustments',
+ note25('Only positive ordinary income taxed at regular rates. Don’t repeat wages or bank interest. No capital gains, dividends, business or rental income.')+
+ grid25(cash25('other','Schedule 1 · Additional income, line 10'),cash25('adj26','Schedule 1 · Adjustments, line 26')),true)+
+ group25('special','Age, blindness and other deductions',
+ tick25('claimable','Someone can claim me as a dependent')+
+ tick25('senior','I was born before January 2, 1962')+tick25('blind','I qualify as blind')+
+ (j?tick25('senior2','My spouse was born before January 2, 1962')+tick25('blind2','My spouse qualifies as blind'):'')+
+ cash25('ded26','Schedule 1-A · Additional deductions, line 44')+
+ note25('Use the separate Schedule 1-A total for eligible tips, overtime, vehicle loan interest or the senior deduction.'))+
+ '<h2 class="sub25">Choose a deduction</h2><div class="choices">'+
+ option('method','standard','Standard deduction','Uses your filing status, age and blindness selections.',tile('file'))+
+ option('method','itemized','Itemized deductions','Use your 2026 Schedule A after all limits.',tile('receipt'))+'</div>'+
+ '<div id="itemizedBox" class="follow" '+(x.method==='standard'?'hidden':'')+'>'+
+ field('itemized','Final allowable 2026 Schedule A total',x.itemized)+
+ note25('Use the '+guidance25('forms-pubs/about-schedule-a-form-1040','2026 Schedule A and instructions')+' for medical costs, state and local taxes, mortgage interest and gifts. Verify the year before using them. Attach Schedule A separately.')+'</div>'+
+ '<div id="standard26" class="follow" '+(x.method==='itemized'?'hidden':'')+'>'+cash25('cash26','Eligible cash gifts for non-itemizers')+
+ note25('Maximum $1,000, or $2,000 for a joint return. '+guidance25('taxtopics/tc506','Check which gifts qualify.'))+'</div>'+
+ '<div class="summary" id="dedResult"></div>';
+}
+function family26(){
+ const r=x.relief;
+ return question('Dependents, credits and other taxes','Use the final allowable amounts from your 2026 forms and worksheets. Paperly transfers these totals to Form 1040.','How it works')+
+ note25('Add up to four dependents. Confirm each person meets the eligibility rules. Enter SSNs only at Finish.')+
+ r.deps.map(person25).join('')+
+ (r.deps.length<4?'<button type="button" class="text add" data-action="person">'+icon('plus',18)+'Add a dependent</button>':'')+
+ (r.deps.length?tick25('confirmed','I checked dependency, residency and credit eligibility for each person.'):'')+
+ group25('nonref26','Child and other dependent credits',
+ note25('Complete Schedule 8812 separately to establish eligibility and limits. Attach it with your return.')+
+ grid25(cash25('ctc26','Schedule 8812 · Line 14'),cash25('actc26','Additional child tax credit · Line 27')),!!r.deps.length)+
+ group25('tax26','Other taxes, credits and withholding',
+ grid25(cash25('tax17','Schedule 2 · Line 3'),cash25('tax23','Schedule 2 · Line 21'),cash25('otherCredit','Schedule 3 · Line 8'),cash25('payment31','Schedule 3 · Line 15'),cash25('extraWithheld','Other withholding · 1040 line 25c'))+
+ note25('Exclude W-2 and bank withholding you entered under Income. Use only supported ordinary income.'))+
+ group25('refund26','Refundable credits and Schedule 3-A',
+ grid25(cash25('eic26','Earned income credit · Line 27a'),cash25('education26','Form 8863 · Line 8'),cash25('adopt26','Form 8839 · Line 13'),cash25('offset26','Schedule 3-A · Reduction for line 32b'))+
+ tick25('eicChildren','I have a qualifying child for EIC and will attach Schedule EIC.')+
+ note25('Complete Schedule 3-A separately for credits on lines 27a, 28, 29 or 30. Include zero explicitly when the reduction is zero.'))+
+ (x.banks.length?tick25('bankForm','Include Schedule B even if my interest is $1,500 or less')+tick25('domestic','I can answer No to both foreign account and trust questions on Schedule B.'):'')+
+ '<div class="summary" id="familyResult"></div>';
+}
+function notes26(c){
+ const needed=required26(x,c);
+ return '<section class="returnCard"><h2>2026 filing checklist</h2>'+
+ (needed.length?'<p><strong>Prepare and attach separately</strong></p><p>'+needed.join(' · ')+'</p>':'')+
+ '<p>Check your W-2s and supporting forms. Only Form 1040 and applicable bank interest Schedule B are generated. Include any additional required attachments.</p>'+
+ (c.interest>150000&&!x.relief.domestic?'<p>Review the foreign account and trust questions on Schedule B.</p>':'')+
+ (c.eic||c.actc||c.educ||c.adopt?'<p>Confirm the Schedule 3-A reduction on line 32b before using these results.</p>':'')+
+ '<p>'+guidance25('forms-pubs/about-form-1040','IRS forms and instructions')+' · '+guidance25('filing/irs-free-file-do-your-taxes-for-free','IRS Free File')+'</p></section>';
 }
